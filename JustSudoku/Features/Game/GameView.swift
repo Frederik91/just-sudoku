@@ -3,29 +3,12 @@ import SwiftUI
 struct GameView: View {
     @StateObject private var viewModel = GameViewModel()
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 9)
-
     var body: some View {
         VStack(spacing: 20) {
             header
 
-            LazyVGrid(columns: columns, spacing: 0) {
-                ForEach(viewModel.board.cells) { cell in
-                    SudokuCellView(
-                        cell: cell,
-                        isSelected: cell.id == viewModel.selectedCellID,
-                        isHighlighted: viewModel.isRelatedToSelection(cell)
-                    ) {
-                        viewModel.select(cell: cell)
-                    }
-                }
-            }
-            .aspectRatio(1, contentMode: .fit)
-            .overlay {
-                SudokuGridLines()
-                    .stroke(.primary, lineWidth: 1.4)
-            }
-            .padding(.horizontal)
+            SudokuBoardView(viewModel: viewModel)
+                .padding(.horizontal)
 
             NumberPadView(
                 isNotesMode: viewModel.isNotesMode,
@@ -33,8 +16,6 @@ struct GameView: View {
                 onEraseTap: viewModel.eraseSelectedCell,
                 onNotesModeTap: { viewModel.isNotesMode.toggle() }
             )
-
-            Spacer()
         }
         .padding(.top, 24)
         .navigationTitle("Game")
@@ -80,8 +61,44 @@ struct GameView: View {
     }
 }
 
+private struct SudokuBoardView: View {
+    @ObservedObject var viewModel: GameViewModel
+
+    var body: some View {
+        GeometryReader { geometry in
+            let boardSize = min(geometry.size.width, geometry.size.height)
+            let cellSize = boardSize / 9
+
+            ZStack(alignment: .topLeading) {
+                ForEach(viewModel.board.cells) { cell in
+                    SudokuCellView(
+                        cell: cell,
+                        size: cellSize,
+                        isSelected: cell.id == viewModel.selectedCellID,
+                        isHighlighted: viewModel.isRelatedToSelection(cell)
+                    ) {
+                        viewModel.select(cell: cell)
+                    }
+                    .position(
+                        x: CGFloat(cell.column) * cellSize + cellSize / 2,
+                        y: CGFloat(cell.row) * cellSize + cellSize / 2
+                    )
+                }
+
+                SudokuGridLines()
+                    .stroke(.primary, lineWidth: 1.4)
+                    .frame(width: boardSize, height: boardSize)
+            }
+            .frame(width: boardSize, height: boardSize)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+}
+
 private struct SudokuCellView: View {
     let cell: SudokuCell
+    let size: CGFloat
     let isSelected: Bool
     let isHighlighted: Bool
     let onTap: () -> Void
@@ -99,10 +116,11 @@ private struct SudokuCellView: View {
                     notesView
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .aspectRatio(1, contentMode: .fit)
+            .frame(width: size, height: size)
+            .clipped()
             .border(Color(.separator), width: 0.5)
         }
+        .frame(width: size, height: size)
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
     }
@@ -153,22 +171,13 @@ private struct NumberPadView: View {
     let onEraseTap: () -> Void
     let onNotesModeTap: () -> Void
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 9)
-
     var body: some View {
         VStack(spacing: 16) {
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(1...9, id: \.self) { value in
-                    Button {
-                        onNumberTap(value)
-                    } label: {
-                        Text(String(value))
-                            .font(.title3.weight(.semibold).monospacedDigit())
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.bordered)
-                }
-            }
+            numberRow(1...3)
+            numberRow(4...6)
+            numberRow(7...9)
+
+            Spacer(minLength: 12)
 
             HStack(spacing: 12) {
                 notesModeButton
@@ -184,6 +193,23 @@ private struct NumberPadView: View {
             .controlSize(.large)
         }
         .padding(.horizontal)
+        .padding(.bottom)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func numberRow(_ values: ClosedRange<Int>) -> some View {
+        HStack(spacing: 10) {
+            ForEach(Array(values), id: \.self) { value in
+                Button {
+                    onNumberTap(value)
+                } label: {
+                    Text(String(value))
+                        .font(.title.weight(.semibold).monospacedDigit())
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                }
+                .buttonStyle(.bordered)
+            }
+        }
     }
 
     @ViewBuilder

@@ -33,6 +33,8 @@ final class GameViewModel: ObservableObject {
 
         if isNotesMode {
             board.toggleNote(value, row: selectedCell.row, column: selectedCell.column)
+        } else if !selectedCell.isGiven, selectedCell.userValue == value {
+            board.setValue(nil, row: selectedCell.row, column: selectedCell.column)
         } else {
             board.setValue(value, row: selectedCell.row, column: selectedCell.column)
         }
